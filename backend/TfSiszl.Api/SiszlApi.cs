@@ -34,12 +34,12 @@ internal static class SiszlEndpointMapping
             await service.ExportRecords(fileId, query, context, ct))
             .WithSummary("Выгрузка записей файла")
             .WithDescription("Скачивает записи выбранного файла с учётом фильтров.");
-        api.MapGet("/files/{fileId}/export/d05-test", async (string fileId, string? moCode, Guid progressId, HttpContext context, SiszlApi service, IExportProgressStore progress, CancellationToken ct) =>
+        api.MapGet("/files/{fileId}/export/d07-test", async (string fileId, string? moCode, Guid progressId, HttpContext context, SiszlApi service, IExportProgressStore progress, CancellationToken ct) =>
         {
             progress.Start(progressId, "Подготовка выборки");
             try
             {
-                var result = await service.ExportD05Test(fileId, moCode, progressId, context, ct);
+                var result = await service.ExportD07Test(fileId, moCode, progressId, context, ct);
                 progress.Complete(progressId, "Выгрузка завершена");
                 return result;
             }
@@ -49,11 +49,11 @@ internal static class SiszlEndpointMapping
                 throw;
             }
         })
-            .WithSummary("Тестовая выгрузка D05")
-            .WithDescription("Формирует тестовые ZIP-пакеты D05 по МО для выбранного GF; ФИО синтетические.");
-        api.MapGet("/files/export/d05-test-progress/{progressId:guid}", (Guid progressId, IExportProgressStore progress) =>
+            .WithSummary("Тестовая выгрузка D07")
+            .WithDescription("Формирует тестовые ZIP-пакеты D07 по МО для выбранного GF; ФИО синтетические.");
+        api.MapGet("/files/export/d07-test-progress/{progressId:guid}", (Guid progressId, IExportProgressStore progress) =>
                 progress.Get(progressId) is { } status ? Results.Ok(status) : Results.NotFound())
-            .WithSummary("Прогресс D05")
+            .WithSummary("Прогресс D07")
             .WithDescription("Возвращает число сформированных файлов по МО.");        api.MapGet("/files/export/by-mo", async (HttpContext context, SiszlApi service, [AsParameters] MoGroupExportQuery query, CancellationToken ct) =>
             await service.ExportByMedicalOrganization(query, context, ct))
             .WithSummary("Выгрузка по МО")
@@ -109,8 +109,8 @@ internal sealed record ResultBranchDto(string? Period, string? FileName, string?
 internal sealed record PatientDto(int? SexCode, string? BirthDate, string? SmoCode, string? AttachMoCode, string? AttachDate, string? SmoRegionCode);
 internal sealed record RecordDto(string Id, string? Enp, string? DnPatientId, string? DiagnosisCode, int? GroupRhCode, string? GroupRhProfile, string? GroupRhName, string? DnRuleInName, PatientDto Patient, ResultBranchDto? DnList, ResultBranchDto? DnPlan, DateTime? InsertedAt, DateTime? UpdatedAt, string? MoCode, object? GisEvidence = null);
 internal sealed record RecordPage(string FileId, string FileName, IReadOnlyList<RecordDto> Items, int Page, int PageSize, bool HasMore);
-internal sealed record D05TaskData(int Zap, string TaskId, string Enp, string? DnPatientId, string Surname, string Name, string Patronymic, DateTime Birthday, int Sex, int GroupRhCode, string GroupRhName, string DiagnosisCode, string? GroupRhProfile, int? DoctorType, DateTime? TriggerDate, DateTime? TriggerInvoiceDate, string? TriggerDiagnosisCode, string? TriggerMoCode, string? TriggerHistoryNumber, string? TriggerCaseId);
-internal sealed record D05Header(string MoCode, string Name, string SourceGfName, int Year, int Month, DateTime CreatedDate, DateTime Deadline, string PackNumber, int TaskCount);
+internal sealed record D07TaskData(int Zap, string TaskId, string Enp, string? DnPatientId, string Surname, string Name, string Patronymic, DateTime Birthday, int Sex, int GroupRhCode, string GroupRhName, string DiagnosisCode, string? GroupRhProfile, int? DoctorType, DateTime? TriggerDate, DateTime? TriggerInvoiceDate, string? TriggerDiagnosisCode, string? TriggerMoCode, string? TriggerHistoryNumber, string? TriggerCaseId);
+internal sealed record D07Header(string MoCode, string Name, string SourceGfName, int Year, int Month, DateTime CreatedDate, DateTime Deadline, string PackNumber, int TaskCount);
 
 internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseOptions databaseOptions, IExportProgressStore progressStore)
 {
@@ -372,11 +372,11 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
         return Results.Empty;
     }
 
-    public async Task<IResult> ExportD05Test(string fileId, string? moCode, Guid progressId, HttpContext context, CancellationToken ct)
+    public async Task<IResult> ExportD07Test(string fileId, string? moCode, Guid progressId, HttpContext context, CancellationToken ct)
     {
         var file = await GetFile(fileId, ct);
         if (file is null) return Results.NotFound();
-        if (file.Type != "GF") return Results.Conflict(new { error = new { code = "FILE_TYPE_NOT_SUPPORTED", message = "Пакет D05 формируется по файлу GF." } });
+        if (file.Type != "GF") return Results.Conflict(new { error = new { code = "FILE_TYPE_NOT_SUPPORTED", message = "Пакет D07 формируется по файлу GF." } });
         if (!DateTime.TryParseExact(file.Period, "yyyy-MM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var sourcePeriod))
             return Results.Conflict(new { error = new { code = "INVALID_GF_PERIOD", message = "У файла GF должен быть период в формате ГГГГ-ММ." } });
 
@@ -385,7 +385,7 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
         await using var connection = OpenConnection();
         await connection.OpenAsync(ct);
         const string createTempSql = """
-            CREATE TABLE #d05 (
+            CREATE TABLE #d07 (
                 Skip tinyint NOT NULL,
                 SkipReason nvarchar(64) NULL,
                 Id bigint NOT NULL,
@@ -405,8 +405,8 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
                 TriggerHistoryNumber nvarchar(100) NULL,
                 TriggerCaseId nvarchar(100) NULL
             );
-            CREATE CLUSTERED INDEX CX_d05_Skip_MoCode_Enp_GroupRhCode_Id
-                ON #d05 (Skip, MoCode, Enp, GroupRhCode, Id);
+            CREATE CLUSTERED INDEX CX_d07_Skip_MoCode_Enp_GroupRhCode_Id
+                ON #d07 (Skip, MoCode, Enp, GroupRhCode, Id);
             """;
         await using (var createCommand = new SqlCommand(createTempSql, connection))
             await createCommand.ExecuteNonQueryAsync(ct);
@@ -426,7 +426,7 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
                   AND LTRIM(RTRIM(p.ATTACH_MCODE)) LIKE '34%'
             """ + moCondition + """
             )
-            INSERT INTO #d05 (
+            INSERT INTO #d07 (
                 Skip, SkipReason, Id, MoCode, Enp, DnPatientId, SexCode, BirthDate,
                 GroupRhCode, DiagnosisCode, GroupRhProfile, DoctorType,
                 TriggerDate, TriggerInvoiceDate, TriggerDiagnosisCode, TriggerMoCode,
@@ -473,7 +473,7 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
         const string summarySql = """
             SELECT Skip, SkipReason, COUNT_BIG(*) AS CandidateRows,
                 COUNT(DISTINCT CASE WHEN Skip=0 THEN MoCode END) AS MoCount
-            FROM #d05
+            FROM #d07
             GROUP BY Skip, SkipReason;
             """;
         await using (var summaryCommand = new SqlCommand(summarySql, connection))
@@ -499,7 +499,7 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
                 DiagnosisCode, GroupRhProfile, DoctorType,
                 TriggerDate, TriggerInvoiceDate, TriggerDiagnosisCode, TriggerMoCode,
                 TriggerHistoryNumber, TriggerCaseId
-            FROM #d05
+            FROM #d07
             WHERE Skip=0
             ORDER BY Skip, MoCode, Enp, GroupRhCode, Id;
             """;
@@ -507,14 +507,14 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
         var deadline = new DateTime(generatedOn.Year, generatedOn.Month, 16);
         var sourceName = Path.GetFileNameWithoutExtension(file.FileName);
         var yyMm = sourcePeriod.ToString("yyMM", CultureInfo.InvariantCulture);
-        var baseName = $"D05_TEST_{sourceName}";
+        var baseName = $"D07_TEST_{sourceName}";
         var emittedCount = 0;
         string? currentMo = null;
-        var packageTasks = new List<D05TaskData>();
+        var packageTasks = new List<D07TaskData>();
 
         context.Response.ContentType = "application/zip";
         context.Response.Headers.ContentDisposition = $"attachment; filename=\"{baseName}.zip\"";
-        context.Response.Headers["X-D05-Test-Mode"] = "synthetic-person-data";
+        context.Response.Headers["X-D07-Test-Mode"] = "synthetic-person-data";
         using var responseStream = new AsyncResponseStream(context.Response.Body);
         using (var archive = new System.IO.Compression.ZipArchive(responseStream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
         {
@@ -522,9 +522,9 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
             {
                 if (currentMo is null || packageTasks.Count == 0) { packageTasks.Clear(); return; }
                 var packNumber = "001";
-                var name = $"D05M{currentMo}T34_{yyMm}{packNumber}";
-                var header = new D05Header(currentMo, name, sourceName, sourcePeriod.Year, sourcePeriod.Month, generatedOn, deadline, packNumber, packageTasks.Count);
-                var packageBytes = D05PackageExport.CreateZip(header, packageTasks);
+                var name = $"D07M{currentMo}T34_{yyMm}{packNumber}";
+                var header = new D07Header(currentMo, name, sourceName, sourcePeriod.Year, sourcePeriod.Month, generatedOn, deadline, packNumber, packageTasks.Count);
+                var packageBytes = D07PackageExport.CreateZip(header, packageTasks);
                 var packageEntry = archive.CreateEntry($"{name}.zip", System.IO.Compression.CompressionLevel.Fastest);
                 await using var packageStream = packageEntry.Open();
                 await packageStream.WriteAsync(packageBytes, ct);
@@ -549,14 +549,14 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
 
                     var sex = reader.GetInt32(4);
                     var groupCode = reader.GetInt32(6);
-                    var (surname, name, patronymic) = D05TestNames.For(enp, sex);
-                    var taskId = (emittedCount + 1).ToString(CultureInfo.InvariantCulture);
+                    var (surname, name, patronymic) = D07TestNames.For(enp, sex);
+                    var taskId = Guid.NewGuid().ToString("D");
                     var profile = reader.IsDBNull(8) ? null : reader.GetString(8).Trim();
-                    packageTasks.Add(new D05TaskData(
+                    packageTasks.Add(new D07TaskData(
                         Zap: packageTasks.Count + 1,
                         TaskId: taskId,
                         Enp: enp,
-                        DnPatientId: reader.IsDBNull(3) ? null : LimitD05Text(reader.GetString(3), 36),
+                        DnPatientId: reader.IsDBNull(3) ? null : LimitD07Text(reader.GetString(3), 36),
                         Surname: surname,
                         Name: name,
                         Patronymic: patronymic,
@@ -582,11 +582,11 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
             await using (var readmeStream = readme.Open())
             await using (var readmeWriter = new StreamWriter(readmeStream, new UTF8Encoding(false)))
             {
-                await readmeWriter.WriteLineAsync("TEST D05 package set. Do not send these files to medical organizations.");
-                await readmeWriter.WriteLineAsync("Names are synthetic; IDPAC=0; TASK_ID is sequential from 1 across this export; REPEAT_CNT=1; previous task is omitted.");
+                await readmeWriter.WriteLineAsync("TEST D07 package set. Do not send these files to medical organizations.");
+                await readmeWriter.WriteLineAsync("Names are synthetic; IDPAC=0; TASK_ID is a unique GUID; REPEAT_CNT=1; previous task is omitted.");
                 await readmeWriter.WriteLineAsync("CODE_MO and CODEM are copied from ATTACH_MCODE. Dead/uninsured exclusions are not applied.");
                 await readmeWriter.WriteLineAsync("GROUP_RH_NAME is generated as group_rh={GROUP_RH_CD}. TRIGGER is copied when available.");
-                await readmeWriter.WriteLineAsync($"Source GF: {file.FileName}; candidate rows: {candidateCount}; duplicates: {duplicateCount}; D05 tasks: {emittedCount}; skipped: {skipped.Values.Sum()}.");
+                await readmeWriter.WriteLineAsync($"Source GF: {file.FileName}; candidate rows: {candidateCount}; duplicates: {duplicateCount}; D07 tasks: {emittedCount}; skipped: {skipped.Values.Sum()}.");
                 foreach (var item in skipped.OrderBy(x => x.Key, StringComparer.Ordinal))
                     await readmeWriter.WriteLineAsync($"Skipped ({item.Value}): {item.Key}.");
             }
@@ -738,7 +738,7 @@ internal sealed class SiszlApi(SqlConnectionFactory connectionFactory, DatabaseO
 
     private static string EscapeLike(string value) => value.Replace("[", "[[]").Replace("%", "[%]").Replace("_", "[_]");
     private static string Csv(string value) => value.Contains(';') || value.Contains('"') || value.Contains('\r') || value.Contains('\n') ? $"\"{value.Replace("\"", "\"\"")}\"" : value;
-    private static string? LimitD05Text(string value, int length) { var trimmed = value.Trim(); return trimmed.Length is > 0 && trimmed.Length <= length ? trimmed : null; }
+    private static string? LimitD07Text(string value, int length) { var trimmed = value.Trim(); return trimmed.Length is > 0 && trimmed.Length <= length ? trimmed : null; }
 
     private sealed class AsyncResponseStream(Stream inner) : Stream
     {

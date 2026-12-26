@@ -2,7 +2,7 @@
   Speed up GF queries that join people to result code 207.
 
   The filtered index keeps only the matching result rows and supports the
-  person_id join used by the D05 export and other 207 lookups.
+  person_id join used by the D07 export and other 207 lookups.
   This migration is intentionally idempotent.
 */
 SET QUOTED_IDENTIFIER ON;

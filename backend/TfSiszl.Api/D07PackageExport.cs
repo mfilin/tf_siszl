@@ -4,11 +4,11 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Xml;
 
-internal static class D05PackageExport
+internal static class D07PackageExport
 {
     private static readonly Encoding Windows1251 = CreateWindows1251();
 
-    public static byte[] CreateZip(D05Header header, IReadOnlyList<D05TaskData> tasks)
+    public static byte[] CreateZip(D07Header header, IReadOnlyList<D07TaskData> tasks)
     {
         using var package = new MemoryStream();
         using (var archive = new ZipArchive(package, ZipArchiveMode.Create, leaveOpen: true))
@@ -20,7 +20,7 @@ internal static class D05PackageExport
         return package.ToArray();
     }
 
-    private static void WriteXml(Stream stream, D05Header header, IReadOnlyList<D05TaskData> tasks)
+    private static void WriteXml(Stream stream, D07Header header, IReadOnlyList<D07TaskData> tasks)
     {
         var settings = new XmlWriterSettings
         {
@@ -92,7 +92,7 @@ internal static class D05PackageExport
         writer.WriteEndDocument();
     }
 
-    private static bool HasTrigger(D05TaskData task) =>
+    private static bool HasTrigger(D07TaskData task) =>
         task.TriggerDate is not null || task.TriggerInvoiceDate is not null ||
         !string.IsNullOrWhiteSpace(task.TriggerDiagnosisCode) || !string.IsNullOrWhiteSpace(task.TriggerMoCode) ||
         !string.IsNullOrWhiteSpace(task.TriggerHistoryNumber) || !string.IsNullOrWhiteSpace(task.TriggerCaseId);
@@ -115,7 +115,7 @@ internal static class D05PackageExport
     }
 }
 
-internal static class D05TestNames
+internal static class D07TestNames
 {
     private static readonly string[] MaleSurnames = ["Иванов", "Петров", "Сидоров", "Смирнов", "Кузнецов", "Попов", "Васильев", "Соколов"];
     private static readonly string[] FemaleSurnames = ["Иванова", "Петрова", "Сидорова", "Смирнова", "Кузнецова", "Попова", "Васильева", "Соколова"];
